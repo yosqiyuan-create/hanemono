@@ -55,15 +55,15 @@
   const NAILS_CENTER = [[666,1082]];
   const PX = x => 200 + (x - 666) * 0.324, PY = y => 210 + (y - 795) * 0.3025;
 
-  const DEFAULT_TUNE = { bumpPeak: 5.6, bumpH: 7, cupHalf: 7.5, guardY: 1165, post: 9, sideHalf: 6.0, vHalf: 6.0, open: 0.8, roundOpen: 1.0 };
+  const DEFAULT_TUNE = { bumpPeak: 6.5, bumpH: 7, cupHalf: 7.5, guardY: 1165, post: 9, sideHalf: 6.0, vHalf: 6.0, open: 0.6, roundOpen: 0.7 };
   function buildMachine(tune) {
     tune = Object.assign({}, DEFAULT_TUNE, tune || {});
     const m = {
       name: '羽根モノ劇場',
       maxRound: 8, countMax: 10, roundOpens: 18,
       payAll: 13,
-      roundOpen: tune.roundOpen || 0.8, roundClose: tune.roundClose || 0.55,
-      patterns: { one: [[1, tune.open || 0.75]], two: [[1, tune.open || 0.75], [0, 0.35], [1, tune.open || 0.75]] },
+      roundOpen: tune.roundOpen || 0.7, roundClose: tune.roundClose || 0.5,
+      patterns: { one: [[1, tune.open || 0.6], [0, 0.35]], two: [[1, tune.open || 0.6], [0, 0.35], [1, tune.open || 0.6], [0, 0.35]] },
       pins: [], segs: [], wings: [], pockets: [], windmills: []
     };
     const S = (x1, y1, x2, y2, kind, e) => m.segs.push({ x1, y1, x2, y2, kind: kind || 'frame', e: e == null ? 0.35 : e });
@@ -181,8 +181,9 @@
 
   Engine.prototype.openWings = function (type) {
     if (this.mode !== 'normal') return;
-    if (this.queue.length > 8) return;
+    if (this.queue.length) return;            // wings already moving: do not stack up openings
     for (const s of this.m.patterns[type]) this.queue.push([s[0], s[1]]);
+    this.emit('wingSeq', { type });
   };
 
   Engine.prototype.updateRules = function (dt) {
@@ -432,5 +433,5 @@
     for (const k in this.flash) { this.flash[k] -= frameDt * 1.5; if (this.flash[k] <= 0) delete this.flash[k]; }
   };
 
-  G.Hanemono = { Engine, buildMachine, mulberry32, BR, W, H, CX, CY, RAD, RAIL_R, RAIL_A0, RAIL_A1, VERSION: 'v1.0' };
+  G.Hanemono = { Engine, buildMachine, mulberry32, BR, W, H, CX, CY, RAD, RAIL_R, RAIL_A0, RAIL_A1, VERSION: 'v1.1' };
 })(typeof window !== 'undefined' ? window : globalThis);

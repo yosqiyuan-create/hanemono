@@ -279,14 +279,14 @@ function hud() {
   $('pBar').style.width = (eng.power * 100) + '%';
   $('pVal').textContent = '（強さ ' + Math.round(eng.power * 100) + '）';
   $('btnLend').classList.toggle('blink', eng.tray === 0 && eng.balls.length === 0);
-  $('btnSound').textContent = Snd.enabled ? '音 ON' : '音 OFF';
+  $('btnSound').textContent = !Snd.enabled ? '音 OFF' : (Snd.state === 'running' ? '音 ON' : '音 ON (タップ)');
   $('btnSound').classList.toggle('off', !Snd.enabled);
   document.querySelector('#handle .grip').style.transform = 'rotate(' + (-135 + eng.power * 270) + 'deg)';
 }
 
 /* ---------- actions ---------- */
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 1600); }
-function lend() { Snd.init(); eng.tray += LEND; save.lent += LEND; Snd.payout(13); persist(); }
+function lend() { Snd.unlock(); eng.tray += LEND; save.lent += LEND; Snd.payout(13); persist(); }
 let modalOk = null;
 function confirmBox(text, onOk) { $('mText').textContent = text; $('modal').style.display = 'flex'; modalOk = onOk; }
 function closeModal(ok) { $('modal').style.display = 'none'; const f = modalOk; modalOk = null; if (ok && f) f(); }
@@ -307,18 +307,18 @@ async function update() {
   persist();
   location.replace(location.pathname + '?v=' + Date.now());
 }
-const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); fn(); });
+const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); Snd.unlock(); fn(); });
 tap('btnLend', lend);
 tap('btnMenu', menu);
 tap('btnUpdate', update);
-tap('btnSound', () => { Snd.enabled = !Snd.enabled; save.sound = Snd.enabled; persist(); });
+tap('btnSound', () => { Snd.enabled = !Snd.enabled; save.sound = Snd.enabled; persist(); if (Snd.enabled) Snd.test(); });
 tap('btnStop', () => { touchFire = false; padFire = false; stopUntil = performance.now() + 300; $('handle').classList.remove('press'); });
 
 /* ---------- round handle: rotate with a finger ---------- */
 let touchFire = false, padFire = false, stopUntil = 0, lastAng = null;
 const hd = $('handle');
 function angleAt(e) { const r = hd.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
-hd.addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); hd.setPointerCapture(e.pointerId); touchFire = true; lastAng = angleAt(e); hd.classList.add('press'); });
+hd.addEventListener('pointerdown', e => { e.preventDefault(); Snd.unlock(); try { hd.setPointerCapture(e.pointerId); } catch (er) {} touchFire = true; lastAng = angleAt(e); hd.classList.add('press'); });
 hd.addEventListener('pointermove', e => {
   if (!touchFire) return;
   const a = angleAt(e); let d = a - lastAng; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; lastAng = a;
@@ -326,7 +326,10 @@ hd.addEventListener('pointermove', e => {
 });
 const up = () => { touchFire = false; hd.classList.remove('press'); persist(); };
 hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
-document.addEventListener('pointerdown', () => Snd.init(), { passive: true });
+// first touch anywhere: start the sound and give a short confirmation sound
+let firstTouch = true;
+const onFirst = () => { Snd.unlock(); if (firstTouch && Snd.enabled) { firstTouch = false; Snd.test(); } };
+['touchstart', 'pointerdown', 'click'].forEach(ev => document.addEventListener(ev, onFirst, { passive: true, capture: true }));
 
 /* ---------- game controller (Backbone etc.) ---------- */
 const prevBtn = {};
