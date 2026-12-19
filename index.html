@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>羽根モノ劇場 by Urushihara</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="羽根モノ劇場">
+<meta name="theme-color" content="#120814">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" href="icon192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+  html,body { margin:0; height:100%; background:#120814; color:#eee; font-family:-apple-system,"Hiragino Sans",sans-serif; overflow:hidden; touch-action:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #bar { flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:6px 10px; background:#1d0f22; }
+  #bar .t { flex:1; font-weight:900; font-size:16px; color:#ff9be0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #bar .t small { color:#ccc; font-weight:600; font-size:11px; margin-left:4px; }
+  #bar button { flex:0 0 auto; padding:6px 10px; font-size:13px; }
+  #main { flex:1; min-height:0; display:flex; flex-direction:column; }
+  #boardWrap { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  canvas#board { display:block; border-radius:12px; box-shadow:0 0 0 3px #3a2a3e, 0 6px 26px #000; }
+  #lcd { position:absolute; left:50%; transform:translateX(-50%); pointer-events:none; text-align:center; font-weight:900;
+    color:#fff; text-shadow:0 0 6px #f0f, 0 0 2px #000; white-space:nowrap; background:rgba(0,0,0,0.45); border-radius:8px; padding:2px 10px; display:none; }
+  #lcd .big { font-size:22px; color:#ffe14a; } #lcd .sm { font-size:13px; }
+  #panel { flex:0 0 auto; background:#1d0f22; padding:8px 10px 10px; display:flex; flex-direction:column; gap:8px; }
+  .hud { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .hud div { background:#000; border:1px solid #3a2a3e; border-radius:6px; padding:3px 6px; text-align:right; }
+  .hud small { display:block; text-align:left; font-size:10px; color:#aaa; }
+  .hud b { font-size:16px; font-variant-numeric:tabular-nums; color:#7cf; }
+  .hud b.minus { color:#f66; } .hud b.plus { color:#6f6; }
+  .ctrl { display:flex; gap:10px; align-items:center; }
+  .btns { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  button { font:inherit; font-weight:800; border:none; border-radius:9px; padding:11px 6px; color:#fff; background:#3a2a3e; }
+  button:active { filter:brightness(1.4); }
+  #btnStop { background:#c62828; font-size:17px; } #btnLend { background:#1d5fbf; }
+  #btnLend.blink { animation:blink 0.8s infinite; } @keyframes blink { 50% { background:#58a6ff; } }
+  #btnSound.off { background:#555; color:#bbb; }
+  .powerBar { grid-column:1 / span 2; height:12px; background:#000; border:1px solid #444; border-radius:6px; overflow:hidden; position:relative; }
+  .powerBar i { display:block; height:100%; background:linear-gradient(90deg,#3cf,#3c6,#fc3,#f44); width:50%; }
+  .powerBar span { position:absolute; top:-1px; font-size:10px; color:#ccc; }
+  /* round handle (bottom right) */
+  #handle { width:118px; height:118px; flex:0 0 118px; border-radius:50%; position:relative; touch-action:none;
+    background:radial-gradient(circle at 35% 30%, #fff 0, #d8d8d8 16%, #8a8a8a 46%, #2e2e2e 78%); box-shadow:0 3px 10px #000 inset, 0 2px 8px #000; }
+  #handle .grip { position:absolute; inset:0; border-radius:50%; transition:none; }
+  #handle .grip i { position:absolute; left:50%; top:5px; width:16px; height:30px; margin-left:-8px; border-radius:8px; background:linear-gradient(#ff5a5a,#a00); box-shadow:0 0 4px #000; }
+  #handle .grip b { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:radial-gradient(circle at 40% 35%,#fff,#9aa); }
+  #handle.press { box-shadow:0 0 0 3px #ff9be0, 0 3px 10px #000 inset; }
+  .tip { font-size:11px; color:#aaa; grid-column:1 / span 2; }
+  #gp { font-size:11px; color:#6f6; display:none; grid-column:1 / span 2; }
+  #modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:10; }
+  #modal .box { background:#221628; border:2px solid #ff9be0; border-radius:12px; padding:18px; width:min(86vw,340px); text-align:center; }
+  #modal p { white-space:pre-line; line-height:1.6; margin:0 0 14px; }
+  #modal .row { display:flex; gap:8px; } #modal .row button { flex:1; }
+  #toast { position:fixed; left:50%; top:30%; transform:translate(-50%,-50%); background:#000c; color:#fff; padding:10px 18px; border-radius:10px; font-weight:700; display:none; z-index:9; pointer-events:none; }
+  #errBox { display:none; position:fixed; inset:10px; z-index:50; background:#200; border:2px solid #f44; border-radius:10px; padding:10px; flex-direction:column; gap:8px; }
+  #errBox textarea { flex:1; width:100%; background:#000; color:#fdd; font:12px monospace; -webkit-user-select:text; user-select:text; }
+  @media (orientation: landscape) {
+    #main { flex-direction:row; }
+    #panel { width:320px; height:100%; justify-content:center; overflow:auto; }
+    .hud { grid-template-columns:repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+<div id="errBox">
+  <b style="color:#f88">エラーが出ました。下の文章を全部コピーしてClaudeに貼り付けてください。</b>
+  <textarea id="errText" readonly></textarea>
+  <div style="display:flex;gap:8px"><button id="errCopy" style="flex:1;background:#c33">全文をコピー</button><button id="errClose" style="flex:1">閉じる</button></div>
+</div>
+<script>
+// full error text, copyable
+window.showError = function (msg) {
+  var box = document.getElementById('errBox'), ta = document.getElementById('errText');
+  var head = '[羽根モノ劇場 by Urushihara ' + (window.APP_VERSION || '') + '] ' + new Date().toLocaleString('ja-JP') + '\n' + navigator.userAgent + '\n\n';
+  ta.value = (ta.value ? ta.value + '\n----\n' : head) + msg;
+  box.style.display = 'flex';
+};
+window.addEventListener('error', function (e) { showError((e.message || 'Error') + '\n' + (e.filename || '') + ':' + (e.lineno || '') + ':' + (e.colno || '') + '\n' + (e.error && e.error.stack ? e.error.stack : '')); });
+window.addEventListener('unhandledrejection', function (e) { showError('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+document.getElementById('errCopy').onclick = function () {
+  var ta = document.getElementById('errText'), b = document.getElementById('errCopy');
+  var done = function () { b.textContent = 'コピーしました'; };
+  if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { ta.select(); document.execCommand('copy'); done(); });
+  else { ta.select(); document.execCommand('copy'); done(); }
+};
+document.getElementById('errClose').onclick = function () { document.getElementById('errBox').style.display = 'none'; };
+</script>
+<div id="app">
+  <div id="bar">
+    <div class="t">羽根モノ劇場<small>by Urushihara <span id="ver"></span></small></div>
+    <button id="btnSound">音 ON</button>
+    <button id="btnUpdate">更新</button>
+    <button id="btnMenu">⚙</button>
+  </div>
+  <div id="main">
+    <div id="boardWrap"><canvas id="board"></canvas><div id="lcd"></div></div>
+    <div id="panel">
+      <div class="hud">
+        <div><small>持ち玉</small><b id="hTray">0</b></div>
+        <div><small>借りた玉</small><b id="hLent">0</b></div>
+        <div><small>差玉</small><b id="hDiff">0</b></div>
+        <div><small>大当り</small><b id="hHits">0</b></div>
+      </div>
+      <div class="ctrl">
+        <div class="btns">
+          <button id="btnLend">玉を借りる<br><small>+250玉</small></button>
+          <button id="btnStop">止める</button>
+          <div class="powerBar"><i id="pBar"></i></div>
+          <div class="tip">右下のハンドルを指で回すと打てます（右回りで強く）。指を離すと止まります。<span id="pVal"></span></div>
+          <div id="gp">🎮 コントローラー接続中：R2 発射／左スティック 強さ／B 止める／X 玉を借りる</div>
+        </div>
+        <div id="handle"><div class="grip"><i></i><b></b></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="modal"><div class="box"><p id="mText"></p><div class="row"><button id="mCancel">キャンセル</button><button id="mOk" style="background:#d9480f">OK</button></div></div></div>
+<div id="toast"></div>
+<script src="engine.js"></script>
+<script src="sounds.js"></script>
+<script src="sound.js"></script>
+<script>
+(function () {
+'use strict';
+const P = window.Hanemono, Snd = window.Sound;
+const VERSION = P.VERSION; window.APP_VERSION = VERSION;
+const LEND = 250, KEY = 'hanemono_gekijo_v1';
+const $ = id => document.getElementById(id);
+$('ver').textContent = VERSION;
+
+/* ---------- save ---------- */
+let save = { tray: 0, lent: 0, hits: 0, power: 0.5, sound: true };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) Object.assign(save, s); } catch (e) {}
+function persist() { save.tray = eng.tray; save.power = eng.power; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+
+/* ---------- engine ---------- */
+const machine = P.buildMachine();
+const eng = new P.Engine(machine);
+eng.tray = save.tray; eng.power = save.power;
+Snd.enabled = save.sound;
+
+/* ---------- canvas ---------- */
+const cv = $('board'), g = cv.getContext('2d');
+let scale = 1, dpr = 1, layer = null, ballImg = null;
+const boardImg = new Image(); let boardReady = false;
+boardImg.onload = () => { boardReady = true; buildLayer(); };
+boardImg.onerror = () => showError('盤面の画像 board.jpg が読み込めません');
+boardImg.src = 'board.jpg';
+function resize() {
+  const r = $('boardWrap').getBoundingClientRect();
+  scale = Math.max(0.3, Math.min((r.width - 10) / P.W, (r.height - 10) / P.H)); dpr = window.devicePixelRatio || 1;
+  cv.style.width = (P.W * scale) + 'px'; cv.style.height = (P.H * scale) + 'px';
+  cv.width = Math.round(P.W * scale * dpr); cv.height = Math.round(P.H * scale * dpr);
+  $('lcd').style.top = (r.height / 2 - P.H * scale / 2 + 18 * scale) + 'px';
+  buildLayer();
+}
+window.addEventListener('resize', () => setTimeout(resize, 60));
+function buildLayer() {
+  layer = document.createElement('canvas'); layer.width = cv.width; layer.height = cv.height;
+  const c = layer.getContext('2d'); c.fillStyle = '#c4127f'; c.fillRect(0, 0, cv.width, cv.height);
+  if (boardReady) { c.imageSmoothingQuality = 'high'; c.drawImage(boardImg, 0, 0, cv.width, cv.height); }
+  ballImg = document.createElement('canvas'); const k = Math.ceil(8 * scale * dpr) + 2; ballImg.width = ballImg.height = k;
+  const b = ballImg.getContext('2d'), gr = b.createRadialGradient(k * 0.35, k * 0.32, 0, k / 2, k / 2, k / 2);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, '#e2e8ef'); gr.addColorStop(0.75, '#7d8792'); gr.addColorStop(1, '#2b3036');
+  b.fillStyle = gr; b.beginPath(); b.arc(k / 2, k / 2, k / 2 - 0.5, 0, 7); b.fill();
+}
+
+function drawWing(w, a) {
+  // small grey metal hane
+  g.save(); g.translate(w.px, w.py); g.rotate(a);
+  const gr = g.createLinearGradient(0, -3, 0, 3); gr.addColorStop(0, '#f2f4f7'); gr.addColorStop(0.5, '#a6adb8'); gr.addColorStop(1, '#5e6570');
+  g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 2; g.shadowOffsetX = 1; g.shadowOffsetY = 1.5;
+  g.fillStyle = gr; g.beginPath(); g.moveTo(-1.5, -3); g.lineTo(w.len, -1.6); g.lineTo(w.len + 1, 0); g.lineTo(w.len, 1.6); g.lineTo(-1.5, 3); g.closePath(); g.fill();
+  g.shadowColor = 'transparent';
+  g.fillStyle = '#ffd400'; g.fillRect(w.len * 0.35, -1, w.len * 0.45, 2);
+  g.restore();
+  g.fillStyle = '#ccc'; g.beginPath(); g.arc(w.px, w.py, 2.4, 0, 7); g.fill();
+}
+function drawProp() {
+  const p = machine.prop;
+  g.save(); g.translate(p.x, p.y); g.rotate(eng.propA);
+  for (let k = 0; k < 3; k++) {
+    g.save(); g.rotate(k * Math.PI * 2 / 3);
+    const gr = g.createLinearGradient(0, -3, 0, 3); gr.addColorStop(0, '#e8ecf2'); gr.addColorStop(1, '#6a7280');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(2, -2.4); g.quadraticCurveTo(p.len * 0.6, -4.2, p.len, -1.2); g.quadraticCurveTo(p.len + 1, 0, p.len, 1.2); g.quadraticCurveTo(p.len * 0.6, 2.4, 2, 2.4); g.closePath(); g.fill();
+    g.restore();
+  }
+  const hb = g.createRadialGradient(-1, -1, 0, 0, 0, 5); hb.addColorStop(0, '#fff'); hb.addColorStop(1, '#666');
+  g.fillStyle = hb; g.beginPath(); g.arc(0, 0, 4.2, 0, 7); g.fill();
+  g.restore();
+}
+function draw() {
+  const m = machine, t = performance.now() / 1000, jp = eng.mode !== 'normal';
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layer, 0, 0);
+  g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  // V glow
+  const Y = m.yaku, vg = eng.flash.v ? Math.min(1, eng.flash.v) : (jp ? 0.45 + 0.4 * Math.sin(t * 12) : 0.18);
+  const gv = g.createRadialGradient(200, Y.floor - 2, 0, 200, Y.floor - 2, 16);
+  gv.addColorStop(0, 'rgba(255,50,40,' + vg + ')'); gv.addColorStop(1, 'rgba(255,50,40,0)');
+  g.fillStyle = gv; g.beginPath(); g.arc(200, Y.floor - 2, 16, 0, 7); g.fill();
+  // shoulder lamps blink while the wings are open / jackpot
+  if (jp || eng.wingTarget) {
+    const on = jp ? Math.floor(t * 8) % 2 === 0 : true;
+    if (on) for (const x of [Y.shoulderL + 6, 400 - Y.shoulderL - 6]) {
+      const gl = g.createRadialGradient(x, Y.shoulderTop + 32, 0, x, Y.shoulderTop + 32, 9);
+      gl.addColorStop(0, 'rgba(255,240,120,1)'); gl.addColorStop(1, 'rgba(255,240,120,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, Y.shoulderTop + 32, 9, 0, 7); g.fill();
+    }
+  }
+  // pocket flash
+  for (const p of m.pockets) {
+    const f = eng.flash[p.x]; if (!f) continue;
+    const gp = g.createRadialGradient(p.x, p.y + 4, 0, p.x, p.y + 4, 16);
+    gp.addColorStop(0, 'rgba(255,255,170,' + Math.min(0.95, f) + ')'); gp.addColorStop(1, 'rgba(255,255,170,0)');
+    g.fillStyle = gp; g.beginPath(); g.arc(p.x, p.y + 4, 16, 0, 7); g.fill();
+  }
+  // windmill spinners
+  m.windmills.forEach((w, i) => {
+    g.save(); g.translate(w.x, w.y); g.rotate(eng.millA[i] * 3);
+    for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.fillStyle = k % 2 ? '#e01010' : '#2a74d8'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w.r + 1.5, -2.2); g.lineTo(w.r + 1.5, 2.2); g.closePath(); g.fill(); }
+    g.fillStyle = '#f5f5f5'; g.beginPath(); g.arc(0, 0, 2.3, 0, 7); g.fill(); g.restore();
+  });
+  drawProp();
+  m.wings.forEach((w, i) => drawWing(w, eng.wingA[i]));
+  const bs = 8.4;
+  for (const b of eng.balls) g.drawImage(ballImg, b.x - bs / 2, b.y - bs / 2, bs, bs);
+}
+
+/* ---------- LCD ---------- */
+let msg = null, msgUntil = 0;
+function flashMsg(h, s) { msg = h; msgUntil = performance.now() + s * 1000; }
+function lcdHTML() {
+  if (msg && performance.now() < msgUntil) return msg;
+  const e = eng, m = machine;
+  if (e.mode === 'jpStart') return '<div class="big">大当り！</div>';
+  if (e.mode === 'round' || e.mode === 'roundEnd' || e.mode === 'interval')
+    return '<div class="big">ROUND ' + e.round + ' / ' + m.maxRound + '</div><div class="sm">入賞 ' + Math.min(e.count, m.countMax) + '/' + m.countMax + '　羽根 ' + e.opens + '/' + m.roundOpens + (e.vRound ? '　<span style="color:#f55">V継続</span>' : '') + '</div>';
+  return '';
+}
+
+/* ---------- engine events -> sound / display ---------- */
+function handleEvents() {
+  for (const ev of eng.events) {
+    switch (ev.type) {
+      case 'tick': Snd.tick(ev.data); break;
+      case 'clack': Snd.clack(ev.data); break;
+      case 'prop': Snd.prop(ev.data); break;
+      case 'fire': Snd.fire(); break;
+      case 'pocket': Snd.karan(); if (ev.data.type === 'one' || ev.data.type === 'two') Snd.chucker(); break;
+      case 'yaku': Snd.karan(); break;
+      case 'pay': Snd.payout(ev.data.n); break;
+      case 'v': flashMsg('<div class="big" style="color:#ff4040">V</div>', 0.9); if (eng.mode === 'jpStart') Snd.vEnter(); break;
+      case 'jackpot': save.hits++; persist(); break;
+      case 'roundOpen': Snd.vOpen(machine.roundOpen); break;
+      case 'continue': flashMsg('<div class="big">V継続！</div><div class="sm">ROUND ' + ev.data.round + ' へ</div>', 1.1); break;
+      case 'roundEnd': if (ev.data.why === 'count' && !ev.data.v) flashMsg('<div class="big">10個入賞</div><div class="sm">パンク</div>', 1.5); break;
+      case 'jackpotEnd':
+        Snd.endChime();
+        flashMsg('<div class="big">' + (ev.data.full ? '完走！' : '終了') + '</div><div class="sm">' + ev.data.rounds + ' ラウンド</div>', 2.4);
+        persist(); break;
+    }
+  }
+  eng.events.length = 0;
+}
+let prevWing = false;
+
+/* ---------- HUD ---------- */
+const fmt = n => n.toLocaleString('ja-JP');
+function hud() {
+  $('hTray').textContent = fmt(eng.tray);
+  $('hLent').textContent = fmt(save.lent);
+  const d = eng.tray - save.lent, el = $('hDiff');
+  el.textContent = (d > 0 ? '+' : '') + fmt(d); el.className = d < 0 ? 'minus' : d > 0 ? 'plus' : '';
+  $('hHits').textContent = save.hits + '回';
+  $('pBar').style.width = (eng.power * 100) + '%';
+  $('pVal').textContent = '（強さ ' + Math.round(eng.power * 100) + '）';
+  $('btnLend').classList.toggle('blink', eng.tray === 0 && eng.balls.length === 0);
+  $('btnSound').textContent = Snd.enabled ? '音 ON' : '音 OFF';
+  $('btnSound').classList.toggle('off', !Snd.enabled);
+  document.querySelector('#handle .grip').style.transform = 'rotate(' + (-135 + eng.power * 270) + 'deg)';
+}
+
+/* ---------- actions ---------- */
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 1600); }
+function lend() { Snd.init(); eng.tray += LEND; save.lent += LEND; Snd.payout(13); persist(); }
+let modalOk = null;
+function confirmBox(text, onOk) { $('mText').textContent = text; $('modal').style.display = 'flex'; modalOk = onOk; }
+function closeModal(ok) { $('modal').style.display = 'none'; const f = modalOk; modalOk = null; if (ok && f) f(); }
+const modalOpen = () => $('modal').style.display === 'flex';
+$('mOk').onclick = () => closeModal(true); $('mCancel').onclick = () => closeModal(false);
+function menu() {
+  confirmBox('羽根モノ劇場 by Urushihara ' + VERSION + '\n\n記録をリセットして、持ち玉 0 から始めますか？', () => {
+    save = { tray: 0, lent: 0, hits: 0, power: eng.power, sound: Snd.enabled };
+    eng.tray = 0; eng.balls.length = 0; persist(); toast('リセットしました');
+  });
+}
+async function update() {
+  toast('最新版を読み込みます');
+  try {
+    if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); for (const r of rs) await r.unregister(); }
+    if (window.caches) { const ks = await caches.keys(); for (const k of ks) await caches.delete(k); }
+  } catch (e) {}
+  persist();
+  location.replace(location.pathname + '?v=' + Date.now());
+}
+const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); fn(); });
+tap('btnLend', lend);
+tap('btnMenu', menu);
+tap('btnUpdate', update);
+tap('btnSound', () => { Snd.enabled = !Snd.enabled; save.sound = Snd.enabled; persist(); });
+tap('btnStop', () => { touchFire = false; padFire = false; stopUntil = performance.now() + 300; $('handle').classList.remove('press'); });
+
+/* ---------- round handle: rotate with a finger ---------- */
+let touchFire = false, padFire = false, stopUntil = 0, lastAng = null;
+const hd = $('handle');
+function angleAt(e) { const r = hd.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
+hd.addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); hd.setPointerCapture(e.pointerId); touchFire = true; lastAng = angleAt(e); hd.classList.add('press'); });
+hd.addEventListener('pointermove', e => {
+  if (!touchFire) return;
+  const a = angleAt(e); let d = a - lastAng; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; lastAng = a;
+  eng.power = Math.max(0, Math.min(1, eng.power + d / (Math.PI * 1.5)));     // clockwise = stronger
+});
+const up = () => { touchFire = false; hd.classList.remove('press'); persist(); };
+hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+document.addEventListener('pointerdown', () => Snd.init(), { passive: true });
+
+/* ---------- game controller (Backbone etc.) ---------- */
+const prevBtn = {};
+function pollPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
+  $('gp').style.display = gp ? 'block' : 'none';
+  if (!gp) { padFire = false; return; }
+  const btn = i => gp.buttons[i] ? (gp.buttons[i].value > 0.15 || gp.buttons[i].pressed) : false;
+  const edge = i => { const v = btn(i), w = prevBtn[i]; prevBtn[i] = v; return v && !w; };
+  padFire = btn(7) || btn(5);
+  const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.2) eng.power = Math.max(0, Math.min(1, eng.power + ax * 0.005));
+  if (btn(15)) eng.power = Math.min(1, eng.power + 0.004); if (btn(14)) eng.power = Math.max(0, eng.power - 0.004);
+  const a = edge(0), b = edge(1), x = edge(2);
+  if (modalOpen()) { if (a) closeModal(true); if (b) closeModal(false); return; }
+  if (b) { padFire = false; stopUntil = performance.now() + 300; }
+  if (x) lend();
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now(), saveT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  pollPad();
+  eng.firing = (touchFire || padFire) && !modalOpen() && now > stopUntil;
+  eng.update(dt);
+  if (eng.wingTarget !== prevWing) {
+    if (eng.wingTarget && eng.mode === 'normal') Snd.wingOpen(machine.patterns.one[0][1]);
+    prevWing = eng.wingTarget;
+  }
+  handleEvents();
+  draw();
+  const h = lcdHTML(), lcd = $('lcd'); if (lcd._h !== h) { lcd.innerHTML = h; lcd._h = h; lcd.style.display = h ? 'block' : 'none'; }
+  hud();
+  saveT += dt; if (saveT > 3) { saveT = 0; persist(); }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { touchFire = false; persist(); } });
+resize();
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window._eng = eng;
+})();
+</script>
+</body>
+</html>
